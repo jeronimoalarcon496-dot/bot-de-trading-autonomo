@@ -1,0 +1,7 @@
+.env
+state.json
+trades.csv
+bot.log
+backtest_*.csv
+__pycache__/
+.pytest_cache/
