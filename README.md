@@ -16,7 +16,7 @@ Cada día de mercado, 20 minutos antes del cierre:
 | **Filtro de mercado** | Solo compra si el S&P 500 (SPY) está por encima de su media de 200 días. Si cae por debajo, **vende todo** y espera en efectivo. |
 | **Qué comprar** | Ordena ~50 acciones grandes por *momentum* ajustado a riesgo (subida de los últimos 6 meses sin contar el último mes, dividida por su volatilidad). Compra las mejores que estén por encima de su media de 100 días y no estén sobrecompradas (RSI < 80). Máximo 8 posiciones. |
 | **Cuándo vender** | (1) **Stop dinámico**: el precio cae 3 × ATR por debajo de su máximo desde la compra · (2) cierra por debajo de su media de 100 días · (3) cae fuera del top 16 del ranking · (4) el mercado se vuelve bajista. |
-| **Riesgo** | Ninguna posición > 15 % del capital · 3 % siempre en efectivo · si hoy pierde > 3 % no abre compras · si cae > 20 % desde el máximo, **liquida todo y se detiene**. |
+| **Riesgo** | Ninguna posición > 15 % del capital · 3 % siempre en efectivo · si hoy pierde > 3 % no abre compras · si cae > 20 % desde su máximo del último año, **vende todo y no compra** hasta que se recupere o ese máximo quede atrás. |
 
 Todos los parámetros están en `bot/config.py`.
 

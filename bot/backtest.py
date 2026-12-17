@@ -48,8 +48,6 @@ def run(ohlc: dict[str, pd.DataFrame], cfg: Config, capital: float = 10_000.0) -
 
     cash = capital
     pos: dict[str, dict] = {}   # sym -> {"qty", "entry_date", "entry_px"}
-    peak_equity = capital
-    halted = False
     curve, trades = [], []
 
     def equity_at(i: int) -> float:
@@ -59,12 +57,12 @@ def run(ohlc: dict[str, pd.DataFrame], cfg: Config, capital: float = 10_000.0) -
     for i in range(cfg.warmup, len(dates) - 1):
         t, nxt = dates[i], dates[i + 1]
         eq = equity_at(i)
-        peak_equity = max(peak_equity, eq)
+        # Igual que el bot en vivo: máximo del capital del último año
+        peak_equity = max(curve[-252:] + [eq, capital if len(curve) < 252 else 0.0])
         prev_eq = curve[-1] if curve else capital
         allow_buys = (eq / prev_eq - 1) > -cfg.daily_loss_limit
 
-        if not halted and eq / peak_equity - 1 < -cfg.max_drawdown_halt:
-            halted = True
+        halted = eq / peak_equity - 1 < -cfg.max_drawdown_halt
         holdings = {s: p["entry_date"] for s, p in pos.items()}
         rerank = (i - cfg.warmup) % cfg.rerank_every_days == 0
         d = decide(I, t, holdings, cfg, rerank=rerank, allow_buys=allow_buys and not halted)

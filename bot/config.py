@@ -42,7 +42,7 @@ class Config:
     # --- Riesgo ---
     max_position_pct: float = 0.15   # ninguna posición supera el 15% del capital
     daily_loss_limit: float = 0.03   # si hoy pierde >3%, no abre nuevas compras
-    max_drawdown_halt: float = 0.20  # si cae >20% desde el máximo, liquida y se para
+    max_drawdown_halt: float = 0.20  # si cae >20% desde el máximo del último año, vende todo y no compra
 
     # --- Ejecución / backtest ---
     cost_bps: float = 5.0            # comisión + deslizamiento por operación (puntos básicos)

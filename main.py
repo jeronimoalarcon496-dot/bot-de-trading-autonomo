@@ -76,17 +76,19 @@ def print_report(res) -> None:
         print(sells["reason"].str.split(" \\(").str[0].value_counts().to_string())
         print("\nÚltimas 10 operaciones:")
         print(res.trades.tail(10).round({"price": 2, "qty": 3, "pnl": 2}).to_string(index=False))
+    yearly = pd.DataFrame({"bot": res.equity, "SPY": res.benchmark, "las 50": res.equal_weight})
+    ends = yearly.resample("YE").last()
+    starts = ends.shift(1)
+    starts.iloc[0] = yearly.iloc[0]
+    yearly = ((ends / starts - 1) * 100).round(1)
+    yearly.index = yearly.index.year
+    print("\nRentabilidad por año (%):")
+    print(yearly.to_string())
     summary = os.getenv("GITHUB_STEP_SUMMARY")
     if summary:
         with open(summary, "a", encoding="utf-8") as f:
             f.write(f"## Backtest {res.equity.index[0].date()} → {res.equity.index[-1].date()}\n\n")
             f.write(pd.DataFrame(res.stats()).round(2).to_markdown() + "\n\n")
-            yearly = pd.DataFrame({"bot": res.equity, "SPY": res.benchmark, "las 50": res.equal_weight})
-            ends = yearly.resample("YE").last()
-            starts = ends.shift(1)
-            starts.iloc[0] = yearly.iloc[0]
-            yearly = ((ends / starts - 1) * 100).round(1)
-            yearly.index = yearly.index.year
             f.write("### Rentabilidad por año (%)\n\n" + yearly.to_markdown() + "\n")
     res.equity.to_frame().join(res.benchmark).join(res.equal_weight).to_csv("backtest_equity.csv")
     res.trades.to_csv("backtest_trades.csv", index=False)
