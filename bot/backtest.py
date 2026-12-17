@@ -15,9 +15,13 @@ class Result:
     equity: pd.Series
     benchmark: pd.Series
     trades: pd.DataFrame
+    equal_weight: pd.Series | None = None
 
-    def stats(self) -> dict[str, float]:
-        return {"bot": _stats(self.equity, self.trades), "buy&hold SPY": _stats(self.benchmark)}
+    def stats(self) -> dict[str, dict[str, float]]:
+        out = {"bot": _stats(self.equity, self.trades), "comprar y mantener SPY": _stats(self.benchmark)}
+        if self.equal_weight is not None:
+            out["comprar y mantener las 50"] = _stats(self.equal_weight)
+        return out
 
 
 def _stats(eq: pd.Series, trades: pd.DataFrame | None = None) -> dict[str, float]:
@@ -95,4 +99,8 @@ def run(ohlc: dict[str, pd.DataFrame], cfg: Config, capital: float = 10_000.0) -
     equity = pd.Series(curve, index=idx[: len(curve)], name="bot")
     bench_px = ohlc["close"][cfg.benchmark].reindex(equity.index)
     benchmark = (bench_px / bench_px.iloc[0] * capital).rename("SPY")
-    return Result(equity, benchmark, pd.DataFrame(trades))
+    # Mismas acciones del universo, mismo peso, sin tocarlas (mide el sesgo de elegir ganadoras de hoy)
+    uni = I.close.reindex(equity.index)
+    uni = uni.loc[:, uni.iloc[0].notna()]
+    ew = (uni / uni.iloc[0]).ffill().mean(axis=1) * capital
+    return Result(equity, benchmark, pd.DataFrame(trades), ew.rename("universo"))

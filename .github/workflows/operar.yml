@@ -1,0 +1,63 @@
+name: Operar cada día
+
+# Se ejecuta dos veces cada día laborable (cubre horario de verano e invierno de Nueva York).
+# El bot solo opera si el mercado está abierto y falta menos de 70 min para el cierre,
+# y nunca envía órdenes dos veces el mismo día.
+on:
+  schedule:
+    - cron: "37 19 * * 1-5"
+    - cron: "37 20 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: "analizar = solo mirar · operar = enviar órdenes ahora"
+        type: choice
+        options: [analizar, operar]
+        default: analizar
+
+concurrency:
+  group: operar
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  operar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+      ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
+      # Variable del repositorio. Si no existe, se usa la cuenta de PRÁCTICA.
+      ALPACA_PAPER: ${{ vars.ALPACA_PAPER || 'true' }}
+      ALPACA_DATA_FEED: ${{ vars.ALPACA_DATA_FEED || 'iex' }}
+      # Para dinero real hace falta ADEMÁS la variable ACEPTO_DINERO_REAL = si
+      ACEPTO: ${{ vars.ACEPTO_DINERO_REAL == 'si' && '--acepto-dinero-real' || '' }}
+    steps:
+      - name: Comprobar claves
+        id: claves
+        run: |
+          if [ -z "$ALPACA_API_KEY" ] || [ -z "$ALPACA_API_SECRET" ]; then
+            echo "::warning::Faltan los secretos ALPACA_API_KEY y ALPACA_API_SECRET. Mira el README."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.claves.outputs.ok == 'true'
+      - uses: actions/setup-python@v5
+        if: steps.claves.outputs.ok == 'true'
+        with:
+          python-version: "3.12"
+          cache: pip
+      - if: steps.claves.outputs.ok == 'true'
+        run: pip install -r requirements.txt
+      - name: Ejecutar el bot
+        if: steps.claves.outputs.ok == 'true'
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            python main.py ${{ inputs.modo }} $ACEPTO
+          else
+            python main.py programado $ACEPTO
+          fi

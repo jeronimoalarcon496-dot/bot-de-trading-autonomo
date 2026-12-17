@@ -4,10 +4,12 @@
   python main.py analizar                          # muestra qué compraría/vendería hoy (sin operar)
   python main.py operar                            # opera una vez (cuenta de práctica)
   python main.py auto                              # se queda corriendo y opera solo cada día
+  python main.py programado                        # para cron / GitHub Actions: opera si es la última hora del mercado
 """
 from __future__ import annotations
 
 import argparse
+import os
 import logging
 import sys
 
@@ -26,7 +28,9 @@ def main() -> None:
     o.add_argument("--forzar", action="store_true", help="operar aunque ya se haya operado hoy")
     a = sub.add_parser("auto", help="modo automático (bucle diario)")
     a.add_argument("--minutos-antes-cierre", type=int, default=20)
-    for sp in (o, a):
+    g = sub.add_parser("programado", help="para tareas programadas: opera solo en la última hora del mercado")
+    g.add_argument("--ventana", type=int, default=70, help="minutos antes del cierre en que puede operar")
+    for sp in (o, a, g):
         sp.add_argument("--acepto-dinero-real", action="store_true",
                         help="obligatorio si ALPACA_PAPER=false")
     args = p.parse_args()
@@ -48,13 +52,15 @@ def main() -> None:
 
     from bot.live import LiveBot
 
-    if not cfg.paper and args.cmd in ("operar", "auto") and not args.acepto_dinero_real:
+    if not cfg.paper and args.cmd in ("operar", "auto", "programado") and not args.acepto_dinero_real:
         sys.exit("ALPACA_PAPER=false (dinero real). Añade --acepto-dinero-real si de verdad quieres operar con dinero real.")
     bot = LiveBot(cfg, dry_run=(args.cmd == "analizar"))
     if args.cmd == "analizar":
         bot.run_once(force=True)
     elif args.cmd == "operar":
         bot.run_once(force=args.forzar)
+    elif args.cmd == "programado":
+        bot.scheduled(args.ventana)
     else:
         bot.loop(args.minutos_antes_cierre)
 
@@ -70,7 +76,19 @@ def print_report(res) -> None:
         print(sells["reason"].str.split(" \\(").str[0].value_counts().to_string())
         print("\nÚltimas 10 operaciones:")
         print(res.trades.tail(10).round({"price": 2, "qty": 3, "pnl": 2}).to_string(index=False))
-    res.equity.to_frame().join(res.benchmark).to_csv("backtest_equity.csv")
+    summary = os.getenv("GITHUB_STEP_SUMMARY")
+    if summary:
+        with open(summary, "a", encoding="utf-8") as f:
+            f.write(f"## Backtest {res.equity.index[0].date()} → {res.equity.index[-1].date()}\n\n")
+            f.write(pd.DataFrame(res.stats()).round(2).to_markdown() + "\n\n")
+            yearly = pd.DataFrame({"bot": res.equity, "SPY": res.benchmark, "las 50": res.equal_weight})
+            ends = yearly.resample("YE").last()
+            starts = ends.shift(1)
+            starts.iloc[0] = yearly.iloc[0]
+            yearly = ((ends / starts - 1) * 100).round(1)
+            yearly.index = yearly.index.year
+            f.write("### Rentabilidad por año (%)\n\n" + yearly.to_markdown() + "\n")
+    res.equity.to_frame().join(res.benchmark).join(res.equal_weight).to_csv("backtest_equity.csv")
     res.trades.to_csv("backtest_trades.csv", index=False)
     print("\nCurva de capital -> backtest_equity.csv | operaciones -> backtest_trades.csv")
 

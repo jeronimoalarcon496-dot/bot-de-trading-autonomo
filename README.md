@@ -20,42 +20,69 @@ Cada día de mercado, 20 minutos antes del cierre:
 
 Todos los parámetros están en `bot/config.py`.
 
-## Instalación
+## Ponerlo en marcha (sin ordenador encendido) — GitHub Actions
+
+El repositorio ya trae una tarea programada (`.github/workflows/operar.yml`) que ejecuta el bot
+**gratis en los servidores de GitHub** cada día laborable, en la última hora antes del cierre de Wall Street.
+
+1. Crea una cuenta gratis en [alpaca.markets](https://alpaca.markets) → **Paper Trading** → **API Keys** → *Generate*.
+2. En GitHub, en este repositorio: **Settings → Secrets and variables → Actions → New repository secret** y crea:
+   - `ALPACA_API_KEY` = tu *API Key ID*
+   - `ALPACA_API_SECRET` = tu *Secret Key*
+3. Pestaña **Actions → Operar cada día → Run workflow → modo `analizar`**. Verás en el registro
+   qué compraría y vendería hoy, sin enviar órdenes.
+4. Listo: desde ahí opera solo cada día en la **cuenta de práctica**. Lo que hace queda en
+   **Actions** (registro de cada día) y en tu panel de Alpaca (posiciones y órdenes).
+
+> GitHub desactiva las tareas programadas de repos públicos tras 60 días sin cambios en el repo.
+> Si pasa, entra en **Actions** y pulsa *Enable workflow*.
+
+### Ver cómo le habría ido en el pasado
+
+**Actions → Backtest → Run workflow**. El resumen de la ejecución muestra la rentabilidad total,
+por año, la peor caída y la comparación con:
+- **comprar y mantener SPY** (el índice S&P 500), y
+- **comprar y mantener las 50 acciones** del bot. Esta es la comparación que importa: la lista de 50 son
+  las grandes empresas de *hoy*, así que cualquier backtest sale mejor de lo que habría sido de verdad.
+  Si el bot no supera a esas mismas 50 acciones compradas y olvidadas, no aporta nada.
+
+## Uso en tu ordenador (opcional)
 
 ```bash
-cd trading-bot
 pip install -r requirements.txt
-cp .env.example .env     # y pon tus claves de Alpaca
+cp .env.example .env              # y pon tus claves de Alpaca
+python main.py backtest --desde 2015-01-01   # simular el pasado (no necesita claves)
+python main.py analizar                      # qué haría hoy, sin enviar órdenes
+python main.py operar                        # operar una vez
+python main.py auto                          # quedarse corriendo y operar cada día
 ```
 
-Para conseguir las claves: crea una cuenta gratis en alpaca.markets → *Paper Trading* → *API Keys*.
+El bot no guarda archivos de estado: fechas de compra, máximo del capital y si ya operó hoy
+los lee de Alpaca. Puedes alternar entre ordenador y GitHub Actions sin perder nada
+(pero no uses los dos a la vez).
 
-## Uso
+## ¿Va a ganar dinero?
 
-```bash
-# 1. Prueba la estrategia en el pasado (no necesita claves)
-python main.py backtest --desde 2015-01-01
+Nadie lo puede prometer. Lo realista:
+- Las estrategias de momentum han funcionado a largo plazo en estudios académicos, pero tienen
+  **años malos**, sobre todo cuando el mercado cambia de dirección de golpe.
+- El filtro de mercado busca evitar las grandes caídas (como 2008 o 2022), a cambio de perder
+  parte de las subidas rápidas.
+- El objetivo razonable es parecerse al mercado con caídas menores, **no** hacerse rico rápido.
+- Alpaca no cobra comisión por comprar acciones de EE. UU., pero los impuestos sobre las ganancias sí cuentan.
 
-# 2. Ver qué compraría/vendería hoy, sin enviar órdenes
-python main.py analizar
-
-# 3. Operar una vez
-python main.py operar
-
-# 4. Dejarlo funcionando solo (opera cada día automáticamente)
-python main.py auto
-```
-
-Para que funcione solo de verdad, deja `python main.py auto` corriendo en un ordenador o servidor encendido
-(por ejemplo un VPS barato), o programa `python main.py operar` con cron a las 15:40 hora de Nueva York.
-
-Archivos que genera: `bot.log` (todo lo que hace), `trades.csv` (cada compra/venta y su motivo),
-`state.json` (fechas de entrada y máximo del capital).
+Camino recomendado: **backtest → 2–3 meses en práctica → dinero real pequeño → aumentar si va bien**.
 
 ## Pasar a dinero real (solo cuando estés seguro)
 
-1. Pon en `.env` las claves de la cuenta real y `ALPACA_PAPER=false`.
-2. Ejecuta `python main.py auto --acepto-dinero-real` (sin ese flag el bot se niega).
+1. Abre y fondea la cuenta real en Alpaca y genera claves **de la cuenta real**.
+2. Sustituye los secretos `ALPACA_API_KEY` y `ALPACA_API_SECRET` por las claves reales.
+3. En **Settings → Secrets and variables → Actions → Variables** crea:
+   - `ALPACA_PAPER` = `false`
+   - `ACEPTO_DINERO_REAL` = `si`
+
+   Sin las dos variables, el bot se niega a operar con dinero real.
+4. Para volver a práctica, borra esas variables y pon de nuevo las claves de práctica.
 
 ## Pruebas
 

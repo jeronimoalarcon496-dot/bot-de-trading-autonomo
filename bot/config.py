@@ -37,7 +37,7 @@ class Config:
     max_positions: int = 8           # cuántas acciones a la vez
     keep_rank: int = 16              # se mantiene mientras siga en el top 16 (evita rotar en exceso)
     cash_buffer: float = 0.03        # % del capital que siempre queda en efectivo
-    rerank_every_days: int = 5       # re-evalúa el ranking cada 5 sesiones (semanal)
+    rerank_every_days: int = 5       # re-evalúa el ranking cada semana (en vivo: primera sesión de la semana)
 
     # --- Riesgo ---
     max_position_pct: float = 0.15   # ninguna posición supera el 15% del capital
