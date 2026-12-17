@@ -1,0 +1,1 @@
+# bot-de-trading-autonomo
